@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keuangan SPP — Dashboard Bursar</title>
+<style>
+:root{--ink:#1c2333;--mute:#5d6678;--line:#dfe3ea;--bg:#eef0f4;--card:#fff;--brand:#23395b;--ok:#2e7d4f;--warn:#b7791f;--bad:#b42318;--info:#2b6cb0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+header{background:var(--brand);color:#fff;padding:18px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:21px;font-weight:650;letter-spacing:.2px}
+header small{opacity:.8}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:#6ee7a0;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+main{max-width:1280px;margin:0 auto;padding:22px 20px 60px;display:grid;gap:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:6px;padding:12px 14px}
+.kpi span{display:block;color:var(--mute);font-size:13px}
+.kpi b{font-size:19px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi.bad{border-left-color:var(--bad)}.kpi.ok{border-left-color:var(--ok)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px}
+@media(max-width:980px){.grid2,.grid3{grid-template-columns:1fr}}
+section.p{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px 18px;min-width:0}
+section.p h2{margin:0 0 10px;font-size:16px}
+.canvas{position:relative;height:250px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:13px;background:#f8f9fb;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:4px}
+.badge{padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600}
+.b-paid{background:#dcf2e4;color:var(--ok)}.b-unpaid{background:#e4ecf8;color:var(--info)}
+.b-partial{background:#fdf0d2;color:var(--warn)}.b-overdue{background:#fbdcd8;color:var(--bad)}
+button,select,input{font:inherit}
+button{border:1px solid var(--brand);background:var(--brand);color:#fff;border-radius:5px;padding:5px 11px;cursor:pointer}
+button.ghost{background:#fff;color:var(--brand)}
+button.sm{padding:2px 8px;font-size:13px}
+button:hover{filter:brightness(1.12)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8fb4ff;outline-offset:1px}
+input,select{border:1px solid var(--line);border-radius:5px;padding:5px 8px;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.mini{font-size:13px;color:var(--mute)}
+.log{font-size:13px;max-height:230px;overflow:auto}
+.log div{padding:5px 0;border-bottom:1px dashed var(--line)}
+pre{background:#101827;color:#d7e3ff;padding:10px;border-radius:5px;overflow:auto;font-size:12.5px;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+dialog table{display:block;overflow-x:auto}
+dialog{border:none;border-radius:8px;padding:0;width:min(640px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(16,24,39,.55)}
+.dlg{padding:20px 22px}.dlg h3{margin:0 0 4px}
+.msg{word-break:break-word;padding:9px 12px;border-radius:5px;margin-top:10px;font-size:14px}
+.msg.ok{background:#dcf2e4;color:#17512f}.msg.err{background:#fbdcd8;color:#7a1b12}
+.ai-sum{font-size:15px;margin:0 0 10px}
+ul.rec{margin:6px 0 0;padding-left:18px}
+.course{display:flex;gap:8px;align-items:center;padding:3px 0}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Keuangan SPP</h1><small>Pembayaran, tunggakan, dan blokir KRS</small></div>
+  <div class="live"><span class="dot"></span><span id="liveTxt">Memuat…</span></div>
+</header>
+<main>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid2">
+    <section class="p"><h2>Collection rate per program studi</h2><div class="canvas"><canvas id="cProdi"></canvas></div><div class="mini" id="prodiNote"></div></section>
+    <section class="p"><h2>Pembayaran per bulan (12 bulan terakhir)</h2><div class="canvas"><canvas id="cBulan"></canvas></div></section>
+  </div>
+
+  <section class="p">
+    <h2>Tagihan per mahasiswa</h2>
+    <div class="row">
+      <input id="q" placeholder="Cari NIM / nama" aria-label="Cari mahasiswa">
+      <select id="fs" aria-label="Filter status"><option value="">Semua status</option><option>overdue</option><option>partial</option><option>unpaid</option><option>paid</option></select>
+      <span class="mini" id="cnt"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>NIM</th><th>Nama</th><th>Prodi</th><th class="n">Total tagihan</th><th class="n">Sudah bayar</th><th class="n">Sisa</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tbMhs"></tbody></table></div>
+  </section>
+
+  <div class="grid3">
+    <section class="p">
+      <h2>Laporan keuangan AI</h2>
+      <div id="ai">Memuat…</div>
+      <div class="row" style="margin-top:10px"><button class="ghost sm" onclick="loadAI()">Perbarui laporan</button><a class="mini" href="/api/export/payments.csv">Unduh CSV pembayaran</a><a class="mini" href="/api/ai/insights" target="_blank">Lihat JSON</a></div>
+    </section>
+    <section class="p">
+      <h2>Semester &amp; scheduler</h2>
+      <div class="row"><input id="sNama" placeholder="Genap 2026/2027" style="width:140px"><input id="sStart" type="date" aria-label="Mulai"></div>
+      <div class="row"><button onclick="addSemester()">Buat semester</button></div>
+      <div class="mini" id="semList"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="ghost sm" onclick="runJob('generate_billing')">Generate tagihan sekarang</button>
+        <button class="ghost sm" onclick="runJob('update_overdue')">Perbarui overdue</button>
+        <button class="ghost sm" onclick="runJob('send_reminders')">Kirim reminder</button>
+      </div>
+      <div class="log" id="jobs"></div>
+    </section>
+    <section class="p"><h2>Kotak keluar email</h2><div class="log" id="mails"></div></section>
+  </div>
+</main>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<script src="/static/chart.umd.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const badge = s => `<span class="badge b-${s}">${s}</span>`;
+let META = {methods: [], courses: [], semesters: []}, MHS = [], charts = {};
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, {headers: {'Content-Type': 'application/json'}, ...opt});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw {status: r.status, detail: j.detail || JSON.stringify(j)};
+  return j;
+}
+
+async function loadKpi() {
+  const k = await api('/api/dashboard/kpi');
+  const items = [
+    ['Total tagihan', rp(k.total_tagihan), ''], ['Sudah terkumpul', rp(k.terkumpul), 'ok'],
+    ['Sisa tagihan', rp(k.sisa), k.sisa ? 'bad' : ''], ['Collection rate', k.collection_rate + '%', ''],
+    ['Mahasiswa menunggak', k.mahasiswa_overdue, k.mahasiswa_overdue ? 'bad' : ''], ['Pembayaran bulan ini', rp(k.pendapatan_bulan_ini), 'ok']];
+  $('#kpis').innerHTML = items.map(([a, b, c]) => `<div class="kpi ${c}"><span>${a}</span><b>${b}</b></div>`).join('');
+}
+
+function chart(id, cfg) {
+  if (charts[id]) { charts[id].data = cfg.data; charts[id].update(); return; }
+  charts[id] = new Chart($('#' + id), cfg);
+}
+async function loadProdi() {
+  const d = await api('/api/dashboard/prodi');
+  chart('cProdi', {type: 'bar', data: {labels: d.map(x => x.prodi), datasets: [{label: 'Collection rate (%)', data: d.map(x => x.collection_rate), backgroundColor: '#23395b'}]},
+    options: {maintainAspectRatio: false, scales: {y: {min: 0, max: 100}}, plugins: {legend: {display: false}}}});
+  $('#prodiNote').textContent = d.map(x => `${x.prodi}: ${x.mahasiswa_lunas}/${x.mahasiswa} mhs lunas, sisa ${rp(x.sisa)}`).join(' | ');
+}
+async function loadBulan() {
+  const d = await api('/api/dashboard/bulanan');
+  chart('cBulan', {type: 'bar', data: {labels: d.map(x => x.bulan), datasets: [{label: 'Pembayaran', data: d.map(x => x.total), backgroundColor: '#2e7d4f'}]},
+    options: {maintainAspectRatio: false, plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => rp(c.raw)}}},
+      scales: {y: {ticks: {callback: v => (v / 1e6) + ' jt'}}}}});
+}
+async function loadMhs() {
+  MHS = await api('/api/dashboard/mahasiswa'); renderMhs();
+}
+function renderMhs() {
+  const q = $('#q').value.toLowerCase(), fs = $('#fs').value;
+  const rows = MHS.filter(m => (!q || (m.nim + m.nama).toLowerCase().includes(q)) && (!fs || m.status === fs));
+  $('#cnt').textContent = `${rows.length} dari ${MHS.length} mahasiswa`;
+  $('#tbMhs').innerHTML = rows.map(m => `<tr><td>${m.nim}</td><td>${esc(m.nama)}${m.aktif ? '' : ' <span class="mini">(non-aktif)</span>'}</td><td>${m.prodi}</td>
+    <td class="n">${rp(m.total_tagihan)}</td><td class="n">${rp(m.sudah_bayar)}</td><td class="n">${rp(m.sisa)}</td><td>${badge(m.status)}</td>
+    <td><button class="sm" onclick="openPay('${m.nim}')">Bayar</button> <button class="sm ghost" onclick="openKrs('${m.nim}')">Isi KRS</button></td></tr>`).join('');
+}
+async function loadAI() {
+  try {
+    const a = await api('/api/ai/insights');
+    $('#ai').innerHTML = `<p class="ai-sum">${esc(a.ringkasan)}</p><div class="mini">${a.ringkasan_oleh_ai ? 'Narasi ditulis Claude' : 'Narasi dari template (set ANTHROPIC_API_KEY untuk narasi Claude)'}</div>
+      <table><thead><tr><th>Top 10 tunggakan</th><th class="n">Jumlah</th><th class="n">Telat</th></tr></thead><tbody>${a.top10_tunggakan.map(t => `<tr><td>${t.nim} ${esc(t.nama)}</td><td class="n">${rp(t.tunggakan)}</td><td class="n">${t.hari_terlambat} hr</td></tr>`).join('')}</tbody></table>
+      <b style="display:block;margin-top:10px">Rekomendasi</b><ul class="rec">${a.rekomendasi.map(r => `<li>${esc(r)}</li>`).join('')}</ul>`;
+  } catch (e) { $('#ai').textContent = 'Gagal memuat laporan: ' + e.detail; }
+}
+async function loadSide() {
+  META = await api('/api/meta');
+  $('#semList').innerHTML = META.semesters.map(s => `${s.nama} (mulai ${s.start_date}) — ${s.billing_generated ? 'tagihan sudah dibuat' : '<b>menunggu scheduler</b>'}`).join('<br>');
+  const j = await api('/api/jobs');
+  $('#jobs').innerHTML = j.map(x => `<div><b>${x.waktu}</b> ${x.job}: ${esc(x.hasil)}</div>`).join('') || '<div class="mini">Belum ada job berjalan</div>';
+  const m = await api('/api/emails');
+  $('#mails').innerHTML = m.map(e => `<div title="${esc(e.body)}"><b>${e.waktu}</b> [${e.kind}] ${esc(e.to)}<br><span class="mini">${esc(e.subject)}</span></div>`).join('') || '<div class="mini">Belum ada email</div>';
+}
+async function refreshAll() {
+  try { await Promise.all([loadKpi(), loadProdi(), loadBulan(), loadMhs(), loadSide()]);
+    $('#liveTxt').textContent = 'Data langsung · diperbarui ' + new Date().toLocaleTimeString('id-ID'); }
+  catch (e) { $('#liveTxt').textContent = 'Gagal memuat: ' + (e.detail || e); }
+}
+
+async function addSemester() {
+  const nama = $('#sNama').value.trim(), start = $('#sStart').value;
+  if (!nama || !start) return alert('Isi nama dan tanggal mulai semester');
+  const end = new Date(start); end.setDate(end.getDate() + 170);
+  try { await api('/api/semesters', {method: 'POST', body: JSON.stringify({nama, start_date: start, end_date: end.toISOString().slice(0, 10)})}); }
+  catch (e) { alert(e.detail); }
+  refreshAll();
+}
+async function runJob(n) { await api('/api/admin/jobs/' + n, {method: 'POST'}); refreshAll(); if (n === 'send_reminders') loadSide(); }
+
+// ---- dialog bayar ----
+let curNim = null;
+async function openPay(nim) {
+  curNim = nim; const m = MHS.find(x => x.nim === nim);
+  const bills = await api('/api/billings?nim=' + nim);
+  const open = bills.filter(b => b.status !== 'paid');
+  $('#dlgBody').innerHTML = `<h3>${nim} — ${esc(m.nama)}</h3><div class="mini">${m.prodi}</div>
+    <table style="margin:10px 0"><thead><tr><th>Semester</th><th class="n">Tagihan</th><th class="n">Denda</th><th class="n">Dibayar</th><th class="n">Sisa</th><th>Status</th></tr></thead>
+    <tbody>${bills.map(b => `<tr><td>${b.semester}</td><td class="n">${rp(b.amount)}</td><td class="n">${rp(b.late_fee)}</td><td class="n">${rp(b.paid)}</td><td class="n">${rp(b.remaining)}</td><td>${badge(b.status)}</td></tr>`).join('')}</tbody></table>
+    ${open.length ? `<div class="row"><select id="pB">${open.map(b => `<option value="${b.id}" data-r="${b.remaining}">${b.semester} — sisa ${rp(b.remaining)}</option>`).join('')}</select>
+      <input id="pA" type="number" min="1" style="width:140px" value="${open[0].remaining}" aria-label="Jumlah">
+      <select id="pM">${META.methods.map(x => `<option value="${x.kode}">${x.nama}</option>`).join('')}</select></div>
+      <div class="row"><button onclick="payManual()">Catat pembayaran manual</button><button class="ghost" onclick="payGateway()">Simulasi bayar via gateway (webhook)</button><button class="ghost" onclick="$('#pA').value=Math.round($('#pA').value/2)">Bagi dua</button><button class="ghost" onclick="dlg.close()">Tutup</button></div>`
+      : '<div class="msg ok">Semua tagihan sudah lunas.</div><div class="row" style="margin-top:10px"><button class="ghost" onclick="dlg.close()">Tutup</button></div>'}
+    <div id="pOut"></div>`;
+  const sel = $('#pB'); if (sel) sel.onchange = () => $('#pA').value = sel.selectedOptions[0].dataset.r;
+  dlg.showModal();
+}
+async function payManual() {
+  try {
+    const r = await api('/api/payments', {method: 'POST', body: JSON.stringify({billing_id: +$('#pB').value, amount: +$('#pA').value, method: $('#pM').value})});
+    $('#pOut').innerHTML = `<div class="msg ok">Tercatat. Status billing: <b>${r.billing.status}</b>, sisa ${rp(r.billing.remaining)}. Struk dikirim ke email.</div>`;
+  } catch (e) { $('#pOut').innerHTML = `<div class="msg err">${esc(e.detail)}</div>`; }
+  refreshAll();
+}
+async function payGateway() {
+  try {
+    const r = await api('/api/gateway/simulate', {method: 'POST', body: JSON.stringify({billing_id: +$('#pB').value, amount: +$('#pA').value, method: $('#pM').value})});
+    $('#pOut').innerHTML = `<div class="msg ${r.http_status === 200 ? 'ok' : 'err'}">Webhook dijawab HTTP ${r.http_status}: ${esc(JSON.stringify(r.response))}</div>
+      <div class="mini" style="margin-top:8px">Payload yang dikirim gateway:</div><pre>${esc(JSON.stringify(r.payload))}\nX-Signature: ${r.signature}</pre>
+      <div class="mini" style="margin-top:8px">Perintah curl yang setara:</div><pre>${esc(r.curl)}</pre>`;
+  } catch (e) { $('#pOut').innerHTML = `<div class="msg err">${esc(e.detail)}</div>`; }
+  refreshAll();
+}
+
+// ---- dialog KRS ----
+async function openKrs(nim) {
+  const m = MHS.find(x => x.nim === nim); const el = await api(`/api/krs/${nim}/eligibility`);
+  $('#dlgBody').innerHTML = `<h3>Pengisian KRS — ${nim} ${esc(m.nama)}</h3>
+    ${el.boleh_isi_krs ? '<div class="msg ok">Tidak ada tunggakan. KRS boleh diisi.</div>'
+      : `<div class="msg err">Ada tunggakan: ${el.tunggakan.map(t => `${t.semester} (sisa ${rp(t.sisa)}, jatuh tempo ${t.jatuh_tempo})`).join('; ')}</div>`}
+    <div style="margin:12px 0">${META.courses.map(c => `<label class="course"><input type="checkbox" value="${c.kode}"> ${c.kode} — ${c.nama} (${c.sks} SKS)</label>`).join('')}</div>
+    <div class="row"><button onclick="submitKrs('${nim}')">Simpan KRS</button><button class="ghost" onclick="dlg.close()">Tutup</button></div><div id="kOut"></div>`;
+  dlg.showModal();
+}
+async function submitKrs(nim) {
+  const kode_mk = [...document.querySelectorAll('#dlgBody input[type=checkbox]:checked')].map(x => x.value);
+  try { const r = await api('/api/krs', {method: 'POST', body: JSON.stringify({nim, kode_mk})});
+    $('#kOut').innerHTML = `<div class="msg ok">KRS tersimpan: ${r.mata_kuliah.join(', ')} (${r.total_sks} SKS).</div>`;
+  } catch (e) { $('#kOut').innerHTML = `<div class="msg err">Ditolak (HTTP ${e.status}): ${esc(e.detail)}</div>`; }
+}
+
+$('#q').oninput = $('#fs').onchange = renderMhs;
+$('#sStart').value = new Date().toISOString().slice(0, 10);
+refreshAll(); loadAI();
+setInterval(refreshAll, 5000);
+</script>
+</body>
+</html>
